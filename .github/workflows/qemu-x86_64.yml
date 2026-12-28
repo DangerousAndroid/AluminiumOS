@@ -27,7 +27,6 @@ jobs:
   package:
     uses: ./.github/workflows/qcow2.yml
     with:
-      arch: x86_64
       disk_url: ${{ inputs.disk_url }}
       disk_sha256: ${{ inputs.disk_sha256 }}
       boot_url: ${{ inputs.boot_url }}
