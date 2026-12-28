@@ -1,0 +1,66 @@
+name: Export QCOW2
+
+on:
+  workflow_dispatch:
+    inputs:
+      disk_url:
+        description: Public HTTPS URL of a freshly built super_disk.img or super_disk.img.gz
+        required: true
+        type: string
+      disk_sha256:
+        description: SHA-256 of the uncompressed super_disk.img
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Install disk tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fdisk qemu-utils
+
+      - name: Download and verify the disk
+        shell: bash
+        env:
+          DISK_URL: ${{ inputs.disk_url }}
+          DISK_SHA256: ${{ inputs.disk_sha256 }}
+        run: |
+          if [[ ! $DISK_SHA256 =~ ^[[:xdigit:]]{64}$ ]]; then
+            echo "Expected a 64-digit SHA-256 checksum." >&2
+            exit 1
+          fi
+
+          ulimit -f $((16 * 1024 * 1024))
+          curl --fail --silent --show-error --location --globoff \
+            --proto '=https' --proto-redir '=https' --max-filesize 16G -- "$DISK_URL" |
+            gzip --decompress --stdout --force |
+            dd of=super_disk.img bs=64K iflag=fullblock conv=sparse status=none
+
+          printf '%s  super_disk.img\n' "$DISK_SHA256" | sha256sum --check -
+          sfdisk --verify super_disk.img
+          if [[ $(sfdisk --part-label super_disk.img 5) != super ]]; then
+            echo "Expected the full disk from create_disk.sh with super as partition 5." >&2
+            exit 1
+          fi
+
+      - name: Convert and compare disk contents
+        run: |
+          qemu-img convert -f raw -O qcow2 -c super_disk.img super_disk.qcow2
+          qemu-img check -f qcow2 super_disk.qcow2
+          qemu-img compare -f raw -F qcow2 super_disk.img super_disk.qcow2
+          sha256sum super_disk.qcow2 > SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aluminiumos-qcow2
+          path: |
+            super_disk.qcow2
+            SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

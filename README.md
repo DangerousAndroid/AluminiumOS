@@ -53,6 +53,14 @@
 
 * Copy or download the [install.sh file](https://raw.githubusercontent.com/DangerousAndroid/AluminiumOS/refs/heads/DEV/install.sh) and execute it or clone the repo with submodules and install qemu manually
 
+## Export a QCOW2 disk
+
+Maintainers can run **Actions → Export QCOW2 → Run workflow** with a public HTTPS link to `super_disk.img` from `create_disk.sh` and the hash from `sha256sum super_disk.img`. The download can be gzip-compressed. Always use the hash of the uncompressed disk.
+
+Only share a fresh build you have permission to distribute. The disk includes `userdata`, so a disk you have booted may contain personal data.
+
+Download `aluminiumos-qcow2` from the workflow run within seven days. Extract it and run `sha256sum -c SHA256SUMS` before first use. The disk still needs the matching ARM64 boot files. In the QEMU command, use `file=super_disk.qcow2` and `format=qcow2` for `super_drive`. Keep the raw disk for the update scripts.
+
 ---
 
 
