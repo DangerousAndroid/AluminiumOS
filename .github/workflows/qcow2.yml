@@ -3,6 +3,9 @@ name: Export QCOW2
 on:
   workflow_call:
     inputs:
+      storage:
+        type: string
+        default: virtio
       disk_url:
         required: true
         type: string
@@ -77,10 +80,12 @@ jobs:
           printf '%s  super_disk.img\n' "$DISK_SHA256" | sha256sum --check -
 
       - name: Convert and compare disk contents
+        env:
+          STORAGE: ${{ inputs.storage || 'virtio' }}
         run: |
           args=()
           if [[ -f boot.zip ]]; then
-            args+=(--boot boot.zip)
+            args+=(--boot boot.zip --storage "$STORAGE")
           fi
           python3 .github/scripts/export_qcow2.py super_disk.img package "${args[@]}"
 

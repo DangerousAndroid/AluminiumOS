@@ -32,7 +32,7 @@ def check_kernel(kernel):
         sys.exit("Expected an x86_64 Linux bzImage")
 
 
-def package_boot(boot, dest):
+def package_boot(boot, dest, storage):
     limits = {"kernel": 128 << 20, "initrd": 256 << 20, "cmdline": 4096}
 
     with ZipFile(boot) as archive:
@@ -48,11 +48,11 @@ def package_boot(boot, dest):
     cmdline = (dest / "cmdline").read_text(encoding="utf-8").strip()
     if not cmdline or not cmdline.isprintable():
         sys.exit("Expected a single line of kernel arguments in cmdline")
-    manifest = {"version": 1, "arch": "x86_64", "machine": "q35"}
+    manifest = {"version": 1, "arch": "x86_64", "machine": "q35", "storage": storage}
     (dest / "manifest.json").write_text(json.dumps(manifest) + "\n", encoding="utf-8")
 
 
-def export(disk, output, boot):
+def export(disk, output, boot, storage):
     if output.exists() or output.is_symlink():
         sys.exit(f"Output already exists: {output}")
     disk = disk.resolve()
@@ -61,7 +61,7 @@ def export(disk, output, boot):
         dest = Path(staging) / "package"
         dest.mkdir()
         if boot:
-            package_boot(boot, dest)
+            package_boot(boot, dest, storage)
         image = dest / "super_disk.qcow2"
         subprocess.run(["qemu-img", "convert", "-f", "raw", "-O", "qcow2", "-c", disk, image], check=True)
         subprocess.run(["qemu-img", "check", "-f", "qcow2", image], check=True)
@@ -80,5 +80,8 @@ if __name__ == "__main__":
     parser.add_argument("disk", type=Path, help="uncompressed GPT disk")
     parser.add_argument("output", type=Path, help="new package directory")
     parser.add_argument("--boot", type=Path, help="ZIP with the matching x86_64 boot files")
+    parser.add_argument("--storage", choices=("virtio", "nvme"), help="disk controller required at boot")
     args = parser.parse_args()
-    export(args.disk, args.output, args.boot)
+    if args.storage and not args.boot:
+        parser.error("--storage requires --boot")
+    export(args.disk, args.output, args.boot, args.storage or "virtio")
