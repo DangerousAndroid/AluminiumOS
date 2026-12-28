@@ -1,5 +1,6 @@
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from zipfile import ZipFile
@@ -39,9 +40,10 @@ def package_boot(arch):
 
     check_kernel(dest / "kernel", arch)
     if arch == "arm64":
-        dtb = (dest / "virt.dtb").read_bytes()
-        if dtb[:4] != b"\xd0\x0d\xfe\xed" or not 40 <= int.from_bytes(dtb[4:8], "big") <= len(dtb):
-            sys.exit("Invalid device tree")
+        # QEMU 8.2 pads dumpdtb output to 1 MiB, which can prevent direct boot.
+        dtb = dest / "virt.dtb"
+        compact = subprocess.check_output(["dtc", "-q", "-I", "dtb", "-O", "dtb", dtb])
+        dtb.write_bytes(compact)
     cmdline = (dest / "cmdline").read_text(encoding="utf-8").strip()
     if not cmdline or not cmdline.isprintable():
         sys.exit("Expected a single line of kernel arguments in cmdline")

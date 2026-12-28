@@ -47,7 +47,7 @@ jobs:
       - name: Install disk tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fdisk qemu-utils
+          sudo apt-get install -y --no-install-recommends device-tree-compiler fdisk qemu-utils
 
       - name: Prepare package directory
         run: mkdir package
