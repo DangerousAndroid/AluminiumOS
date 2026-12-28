@@ -57,9 +57,11 @@
 
 Maintainers can run **Actions → Export QCOW2 → Run workflow** with a public HTTPS link to `super_disk.img` from `create_disk.sh` and the hash from `sha256sum super_disk.img`. The download can be gzip-compressed. Always use the hash of the uncompressed disk.
 
+For a private local conversion, install Python 3.11 or later, `sfdisk` and `qemu-img`, then run `python3 .github/scripts/export_qcow2.py super_disk.img package`. The input must be an uncompressed GPT disk up to 32 GiB with `super` and `userdata` partitions. Keep the output directory separate from the input.
+
 Only share a fresh build you have permission to distribute. The disk includes `userdata`, so a disk you have booted may contain personal data.
 
-Download `aluminiumos-qcow2` from the workflow run within seven days. Extract it and run `sha256sum -c SHA256SUMS` before first use. The disk still needs the matching ARM64 boot files. In the QEMU command, use `file=super_disk.qcow2` and `format=qcow2` for `super_drive`. Keep the raw disk for the update scripts.
+Download `aluminiumos-qcow2` from the workflow run within seven days. Extract it and run `sha256sum -c SHA256SUMS` before first use. The disk still needs matching boot files. In the QEMU command, use `file=super_disk.qcow2` and `format=qcow2` for `super_drive`. Keep the raw disk for the update scripts.
 
 ---
 
