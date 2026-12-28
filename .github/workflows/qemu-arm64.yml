@@ -1,0 +1,34 @@
+name: Package QEMU for ARM64
+
+on:
+  workflow_dispatch:
+    inputs:
+      disk_url:
+        description: Public HTTPS URL of super_disk.img or super_disk.img.gz
+        required: true
+        type: string
+      disk_sha256:
+        description: SHA-256 of the uncompressed super_disk.img
+        required: true
+        type: string
+      boot_url:
+        description: Public HTTPS URL of the ARM64 boot ZIP (see docs/qemu-arm64.md)
+        required: true
+        type: string
+      boot_sha256:
+        description: SHA-256 of the boot ZIP
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    uses: ./.github/workflows/qcow2.yml
+    with:
+      arch: arm64
+      disk_url: ${{ inputs.disk_url }}
+      disk_sha256: ${{ inputs.disk_sha256 }}
+      boot_url: ${{ inputs.boot_url }}
+      boot_sha256: ${{ inputs.boot_sha256 }}
