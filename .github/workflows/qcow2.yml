@@ -1,0 +1,98 @@
+name: Export QCOW2
+
+on:
+  workflow_call:
+    inputs:
+      storage:
+        type: string
+        default: virtio
+      disk_url:
+        required: true
+        type: string
+      disk_sha256:
+        required: true
+        type: string
+      boot_url:
+        required: true
+        type: string
+      boot_sha256:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      disk_url:
+        description: Public HTTPS URL of a freshly built super_disk.img or super_disk.img.gz
+        required: true
+        type: string
+      disk_sha256:
+        description: SHA-256 of the uncompressed super_disk.img
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /.github/scripts/export_qcow2.py
+          sparse-checkout-cone-mode: false
+
+      - name: Install disk tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fdisk qemu-utils
+
+      - name: Verify the matching boot files
+        if: inputs.boot_url != ''
+        env:
+          BOOT_URL: ${{ inputs.boot_url }}
+          BOOT_SHA256: ${{ inputs.boot_sha256 }}
+        run: |
+          [[ $BOOT_SHA256 =~ ^[[:xdigit:]]{64}$ ]] || exit 1
+          curl --fail --silent --show-error --location --globoff \
+            --proto '=https' --proto-redir '=https' --max-filesize 512M \
+            --output boot.zip -- "$BOOT_URL"
+          printf '%s  boot.zip\n' "$BOOT_SHA256" | sha256sum --check -
+
+      - name: Download and verify the disk
+        shell: bash
+        env:
+          DISK_URL: ${{ inputs.disk_url }}
+          DISK_SHA256: ${{ inputs.disk_sha256 }}
+        run: |
+          if [[ ! $DISK_SHA256 =~ ^[[:xdigit:]]{64}$ ]]; then
+            echo "Expected a 64-digit SHA-256 checksum." >&2
+            exit 1
+          fi
+
+          ulimit -f $((32 * 1024 * 1024))
+          curl --fail --silent --show-error --location --globoff \
+            --proto '=https' --proto-redir '=https' --max-filesize 32G -- "$DISK_URL" |
+            gzip --decompress --stdout --force |
+            dd of=super_disk.img bs=64K iflag=fullblock conv=sparse status=none
+
+          printf '%s  super_disk.img\n' "$DISK_SHA256" | sha256sum --check -
+
+      - name: Convert and compare disk contents
+        env:
+          STORAGE: ${{ inputs.storage || 'virtio' }}
+        run: |
+          args=()
+          if [[ -f boot.zip ]]; then
+            args+=(--boot boot.zip --storage "$STORAGE")
+          fi
+          python3 .github/scripts/export_qcow2.py super_disk.img package "${args[@]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aluminiumos-${{ inputs.boot_url && 'x86_64' || 'qcow2' }}
+          path: package/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
