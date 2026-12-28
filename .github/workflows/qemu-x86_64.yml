@@ -3,6 +3,12 @@ name: Package QEMU for x86_64
 on:
   workflow_dispatch:
     inputs:
+      storage:
+        description: Disk controller supported by the kernel and initrd
+        type: choice
+        required: true
+        default: virtio
+        options: [virtio, nvme]
       disk_url:
         description: Public HTTPS URL of an x86_64 super_disk.img or super_disk.img.gz
         required: true
@@ -27,6 +33,7 @@ jobs:
   package:
     uses: ./.github/workflows/qcow2.yml
     with:
+      storage: ${{ inputs.storage }}
       disk_url: ${{ inputs.disk_url }}
       disk_sha256: ${{ inputs.disk_sha256 }}
       boot_url: ${{ inputs.boot_url }}
